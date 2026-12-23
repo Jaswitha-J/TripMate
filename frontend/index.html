@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TripMate AI — Multi-Agent Travel Planner</title>
+  <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Navigation -->
+    <header class="topbar">
+      <div class="brand" id="brand-home" role="button" tabindex="0">
+        <img src="/assets/logo.svg" alt="TripMate AI logo" class="brand-logo" />
+        <div class="brand-text">
+          <span class="brand-name">TripMate <span class="accent">AI</span></span>
+          <span class="brand-tag">Multi-Agent Travel Studio</span>
+        </div>
+      </div>
+
+      <nav class="nav-tabs" aria-label="Primary navigation">
+        <button class="nav-btn active" data-view="planner" id="nav-planner">
+          <span class="nav-icon">✦</span> AI Planner
+        </button>
+        <button class="nav-btn" data-view="trips" id="nav-trips">
+          <span class="nav-icon">🗺</span> Saved Trips
+          <span class="pill-count" id="trips-count-badge">0</span>
+        </button>
+        <button class="nav-btn" data-view="flights" id="nav-flights">
+          <span class="nav-icon">✈</span> Flight Tracker
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="status-pill" id="status-pill" title="System & API status">
+          <span class="status-dot"></span>
+          <span id="status-label">Connecting…</span>
+        </button>
+        <button class="btn btn-primary" id="btn-new-trip">+ New Trip</button>
+      </div>
+    </header>
+
+    <!-- Subtle DB Fallback Notice -->
+    <div class="notice-banner hidden" id="db-notice">
+      <span class="notice-icon">ℹ</span>
+      <span id="db-notice-text"></span>
+      <button class="notice-close" id="db-notice-close" aria-label="Dismiss">×</button>
+    </div>
+
+    <!-- Main Views -->
+    <main class="main-content">
+      <!-- 1. AI Planner Split Studio -->
+      <section class="view active" id="view-planner">
+        <div class="studio-grid">
+          <!-- Left: Conversational Agent Panel -->
+          <div class="chat-panel card">
+            <div class="panel-header">
+              <div class="thread-controls">
+                <select id="thread-select" class="thread-select" aria-label="Select conversation"></select>
+                <button class="btn btn-ghost btn-sm" id="btn-new-chat" title="Start fresh chat">New Chat</button>
+              </div>
+              <div class="agent-badges" title="Powered by LangGraph multi-agent orchestration">
+                <span class="mini-badge">Groq</span>
+                <span class="mini-badge">Tavily</span>
+                <span class="mini-badge">AviationStack</span>
+              </div>
+            </div>
+
+            <div class="chat-messages" id="chat-messages">
+              <!-- Populated dynamically -->
+            </div>
+
+            <!-- Live streaming progress strip -->
+            <div class="live-trace hidden" id="live-trace">
+              <div class="live-trace-head">
+                <span class="spinner"></span>
+                <span id="live-trace-title">Agents collaborating…</span>
+              </div>
+              <div class="live-trace-steps" id="live-trace-steps"></div>
+            </div>
+
+            <!-- Composer -->
+            <form class="chat-composer" id="chat-form">
+              <div class="composer-box">
+                <textarea
+                  id="chat-input"
+                  rows="2"
+                  placeholder="Ask TripMate AI to plan a trip, swap an activity, check live flights, or estimate a budget…"
+                ></textarea>
+                <button type="submit" class="btn btn-accent send-btn" id="btn-send">
+                  Send ↑
+                </button>
+              </div>
+              <div class="composer-hint">
+                Press <kbd>Enter</kbd> to send · <kbd>Shift + Enter</kbd> for new line
+              </div>
+            </form>
+          </div>
+
+          <!-- Right: Interactive Trip Canvas -->
+          <div class="canvas-panel card">
+            <div id="canvas-empty" class="canvas-empty">
+              <div class="empty-illustration">🧭</div>
+              <h2>Your Trip Canvas</h2>
+              <p>
+                Ask the AI Planner on the left—or click <strong>+ New Trip</strong>—to watch live flights,
+                day-by-day itineraries, curated hotels, budgets, and packing checklists appear here.
+              </p>
+              <div class="quick-prompts-grid">
+                <button class="prompt-card" data-prompt="Plan a 4-day trip from Hyderabad to Goa for 2 people on a moderate budget focused on beaches, cafes, and heritage.">
+                  <span class="prompt-emoji">🏖</span>
+                  <strong>4 Days in Goa</strong>
+                  <span>Beaches, cafes & heritage from HYD</span>
+                </button>
+                <button class="prompt-card" data-prompt="Plan a 5-day cultural itinerary in Kyoto and Tokyo for 2 travelers with a $2800 total budget focused on temples and food.">
+                  <span class="prompt-emoji">⛩</span>
+                  <strong>5 Days in Japan</strong>
+                  <span>Kyoto & Tokyo · $2,800 budget</span>
+                </button>
+                <button class="prompt-card" data-prompt="Plan a 3-day weekend escape to Jaipur for 4 friends on a budget with forts, street food, and markets.">
+                  <span class="prompt-emoji">🏰</span>
+                  <strong>Jaipur Weekend</strong>
+                  <span>4 friends · Budget heritage trip</span>
+                </button>
+                <button class="prompt-card" data-prompt="Find live flights from Delhi to Mumbai">
+                  <span class="prompt-emoji">✈️</span>
+                  <strong>Live Flights DEL → BOM</strong>
+                  <span>Real-time AviationStack lookup</span>
+                </button>
+              </div>
+            </div>
+
+            <div id="canvas-content" class="canvas-content hidden">
+              <!-- Trip Header -->
+              <div class="trip-header">
+                <div class="trip-header-main">
+                  <div class="trip-meta-top">
+                    <span class="route-pill" id="trip-route-pill">Route</span>
+                    <span class="status-badge" id="trip-status-badge">planning</span>
+                  </div>
+                  <h2 id="trip-title">Trip Title</h2>
+                  <p class="trip-subline" id="trip-subline"></p>
+                </div>
+                <div class="trip-header-actions">
+                  <button class="btn btn-outline btn-sm" id="btn-export-md" title="Download Markdown itinerary">Export .md</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-replan-trip" title="Regenerate plan with agents">↻ Refresh Plan</button>
+                </div>
+              </div>
+
+              <!-- Canvas Tabs -->
+              <div class="canvas-tabs" role="tablist">
+                <button class="canvas-tab active" data-tab="itinerary">Itinerary</button>
+                <button class="canvas-tab" data-tab="flights">Flights</button>
+                <button class="canvas-tab" data-tab="hotels">Hotels & Tips</button>
+                <button class="canvas-tab" data-tab="budget">Budget</button>
+                <button class="canvas-tab" data-tab="packing">Packing</button>
+              </div>
+
+              <!-- Tab Panels -->
+              <div class="canvas-body">
+                <div class="tab-panel active" id="tab-itinerary"></div>
+                <div class="tab-panel" id="tab-flights"></div>
+                <div class="tab-panel" id="tab-hotels"></div>
+                <div class="tab-panel" id="tab-budget"></div>
+                <div class="tab-panel" id="tab-packing"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. Saved Trips View -->
+      <section class="view" id="view-trips">
+        <div class="page-head">
+          <div>
+            <h1>Saved Trips</h1>
+            <p class="muted">Reopen, export, or continue refining your itineraries anytime.</p>
+          </div>
+          <div class="trips-toolbar">
+            <input type="search" id="trips-search" class="input" placeholder="Search destination or title…" />
+            <select id="trips-filter" class="input input-narrow">
+              <option value="all">All statuses</option>
+              <option value="ready">Ready</option>
+              <option value="planning">Planning</option>
+              <option value="booked">Booked</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+        </div>
+        <div class="trips-grid" id="trips-grid"></div>
+      </section>
+
+      <!-- 3. Flight Tracker View -->
+      <section class="view" id="view-flights">
+        <div class="page-head">
+          <div>
+            <h1>Live Flight Tracker</h1>
+            <p class="muted">Real-time route schedules and flight statuses powered by AviationStack.</p>
+          </div>
+        </div>
+
+        <div class="flight-tools-grid">
+          <form class="card tool-card" id="route-search-form">
+            <h3>Search Flights by Route</h3>
+            <p class="muted small">Enter a city name or 3-letter IATA airport code.</p>
+            <div class="form-row">
+              <label class="field">
+                <span>Origin</span>
+                <input type="text" id="ft-origin" class="input" list="airport-datalist" placeholder="e.g. DEL or Delhi" required />
+              </label>
+              <label class="field">
+                <span>Destination</span>
+                <input type="text" id="ft-destination" class="input" list="airport-datalist" placeholder="e.g. BOM or Mumbai" required />
+              </label>
+            </div>
+            <div class="form-row">
+              <label class="field">
+                <span>Date (optional)</span>
+                <input type="date" id="ft-date" class="input" />
+              </label>
+              <div class="field field-end">
+                <button type="submit" class="btn btn-primary full-width">Search Live Flights</button>
+              </div>
+            </div>
+          </form>
+
+          <form class="card tool-card" id="flight-code-form">
+            <h3>Track Flight Number</h3>
+            <p class="muted small">Check live gate, terminal, schedule, and delay status.</p>
+            <div class="form-row">
+              <label class="field">
+                <span>Flight IATA Code</span>
+                <input type="text" id="ft-code" class="input" placeholder="e.g. AI101, 6E204, EK525" required />
+              </label>
+            </div>
+            <button type="submit" class="btn btn-accent full-width">Track Flight Status</button>
+          </form>
+        </div>
+
+        <datalist id="airport-datalist"></datalist>
+
+        <div id="ft-results" class="ft-results">
+          <div class="card empty-inline">
+            Enter a route or flight code above to query live AviationStack data.
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- New Trip Modal -->
+  <div class="modal-backdrop hidden" id="trip-modal">
+    <div class="modal card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <div>
+          <h2 id="modal-title">Plan a New Trip</h2>
+          <p class="muted small">We'll save your trip, generate a smart packing list, and optionally run the AI agents right away.</p>
+        </div>
+        <button class="notice-close" id="modal-close" aria-label="Close modal">×</button>
+      </div>
+
+      <form id="new-trip-form" class="modal-form">
+        <div class="form-row">
+          <label class="field">
+            <span>Origin (optional)</span>
+            <input type="text" id="nt-origin" class="input" list="airport-datalist" placeholder="e.g. Hyderabad (HYD)" />
+          </label>
+          <label class="field">
+            <span>Destination *</span>
+            <input type="text" id="nt-destination" class="input" list="airport-datalist" placeholder="e.g. Kyoto, Japan" required />
+          </label>
+        </div>
+
+        <div class="form-row form-row-3">
+          <label class="field">
+            <span>Start Date</span>
+            <input type="date" id="nt-start" class="input" />
+          </label>
+          <label class="field">
+            <span>End Date</span>
+            <input type="date" id="nt-end" class="input" />
+          </label>
+          <label class="field">
+            <span>Days</span>
+            <input type="number" id="nt-days" class="input" min="1" max="30" value="4" />
+          </label>
+        </div>
+
+        <div class="form-row form-row-3">
+          <label class="field">
+            <span>Travelers</span>
+            <input type="number" id="nt-travelers" class="input" min="1" max="25" value="2" />
+          </label>
+          <label class="field">
+            <span>Budget Tier</span>
+            <select id="nt-budget-level" class="input">
+              <option value="budget">Budget</option>
+              <option value="moderate" selected>Moderate</option>
+              <option value="luxury">Luxury</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>Currency</span>
+            <select id="nt-currency" class="input">
+              <option value="USD" selected>USD ($)</option>
+              <option value="INR">INR (₹)</option>
+              <option value="EUR">EUR (€)</option>
+              <option value="GBP">GBP (£)</option>
+              <option value="JPY">JPY (¥)</option>
+              <option value="AED">AED</option>
+              <option value="SGD">SGD</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row">
+          <label class="field">
+            <span>Target Total Budget (optional)</span>
+            <input type="number" id="nt-total-budget" class="input" min="50" step="any" placeholder="e.g. 2500" />
+          </label>
+          <label class="field">
+            <span>Trip Title (optional)</span>
+            <input type="text" id="nt-title" class="input" placeholder="Auto-generated if blank" />
+          </label>
+        </div>
+
+        <div class="field">
+          <span>Interests</span>
+          <div class="chips-picker" id="nt-interests">
+            <button type="button" class="chip-opt" data-val="Culture & Heritage">Culture</button>
+            <button type="button" class="chip-opt" data-val="Food & Dining">Food</button>
+            <button type="button" class="chip-opt" data-val="Beaches">Beaches</button>
+            <button type="button" class="chip-opt" data-val="Nature & Hiking">Nature</button>
+            <button type="button" class="chip-opt" data-val="Shopping">Shopping</button>
+            <button type="button" class="chip-opt" data-val="Nightlife">Nightlife</button>
+            <button type="button" class="chip-opt" data-val="Photography">Photography</button>
+            <button type="button" class="chip-opt" data-val="Family">Family</button>
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="nt-run-agents" checked />
+          <span>Immediately generate full itinerary, flights, hotels & budget with TripMate AI agents</span>
+        </label>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="modal-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="modal-submit">Create & Plan Trip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- System Status Modal -->
+  <div class="modal-backdrop hidden" id="status-modal">
+    <div class="modal modal-sm card" role="dialog" aria-modal="true">
+      <div class="modal-head">
+        <h2>System Diagnostics</h2>
+        <button class="notice-close" id="status-modal-close" aria-label="Close">×</button>
+      </div>
+      <div id="status-modal-body" class="status-details"></div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>
